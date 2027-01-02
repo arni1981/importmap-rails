@@ -127,6 +127,10 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     assert_equal %(pin "#dist/modules/src/node.js", to: "dist--modules--src--node.js.js" # @2.1.0), @packager.vendored_pin_for("#dist/modules/src/node.js", "https://ga.jspm.io/npm:@jspm/core@2.1.0/nodelibs/@empty.js")
   end
 
+  test "vendored_pin_for keeps the prerelease version" do
+    assert_equal %(pin "react" # @19.0.0-rc.1), @packager.vendored_pin_for("react", "https://ga.jspm.io/npm:react@19.0.0-rc.1/index.js")
+  end
+
   test "download strips a leading hash from the vendored filename" do
     Dir.mktmpdir do |vendor_path|
       packager = Importmap::Packager.new(Rails.root.join("config/importmap.rb"), vendor_path: vendor_path)

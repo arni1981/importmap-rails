@@ -229,6 +229,6 @@ class Importmap::Packager
     end
 
     def extract_package_version_from(url)
-      url.match(/@\d+\.\d+\.\d+/)&.to_a&.first
+      url.match(/@\d+\.\d+\.\d+[^\/\s"']*/)&.to_a&.first
     end
 end
