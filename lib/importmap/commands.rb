@@ -177,13 +177,20 @@ class Importmap::Commands < Thor
     end
 
     def for_each_import(packages, **options, &block)
-      response = packager.import(*packages, **options)
+      response = import_packages(packages, **options)
 
       if response
         response[:imports].each(&block)
       else
         handle_package_not_found(packages, options[:from])
       end
+    end
+
+    def import_packages(packages, **options)
+      packager.import(*packages, **options)
+    rescue Importmap::Packager::ServiceError => error
+      puts "Couldn't resolve packages on #{options[:from]}: #{error.message}"
+      exit 1
     end
 end
 

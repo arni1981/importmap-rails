@@ -31,8 +31,11 @@ class Importmap::Packager
     case response.code
     when "200"
       extract_parsed_response(response)
-    when "404", "401"
+    when "404"
       nil
+    when "401"
+      # JSPM responds with a 401 to all user errors, such as a subpath that isn't in the package's exports
+      handle_failure_response(response) unless package_not_found?(response)
     else
       handle_failure_response(response)
     end
@@ -160,6 +163,10 @@ class Importmap::Packager
       else
         raise HTTPError, "Unexpected response code (#{response.code})"
       end
+    end
+
+    def package_not_found?(response)
+      parse_service_error(response).in?([ nil, "Error: Not Found" ])
     end
 
     def parse_service_error(response)

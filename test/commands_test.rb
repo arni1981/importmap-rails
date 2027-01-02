@@ -169,6 +169,22 @@ class CommandsTest < ActiveSupport::TestCase
     assert_not_includes ["5.4.2", "5.4.3"], versions.first
   end
 
+  test "update command names a subpath that can't be resolved and changes nothing" do
+    importmap_config(<<~PINS.chomp)
+      pin "md5" # @2.2.0
+      pin "photoswipe/nope", to: "photoswipe--nope.js" # @5.4.3
+    PINS
+    original = File.read("#{@tmpdir}/dummy/config/importmap.rb")
+
+    status = nil
+    out, err = capture_subprocess_io { status = system("bin/importmap", "update") }
+
+    assert_equal false, status
+    assert_includes out, "No './nope' exports subpath"
+    assert_empty err
+    assert_equal original, File.read("#{@tmpdir}/dummy/config/importmap.rb")
+  end
+
   private
     def importmap_config(content)
       File.write("#{@tmpdir}/dummy/config/importmap.rb", "#{content}\n")

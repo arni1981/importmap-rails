@@ -35,6 +35,24 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     end
   end
 
+  test "missing import with unauthorized response" do
+    response = Struct.new(:code, :body).new("401", { "error" => "Error: Not Found" }.to_json)
+
+    @packager.stub(:post_json, response) do
+      assert_nil @packager.import("missing-package-that-doesnt-exist@17.0.2")
+    end
+  end
+
+  test "import of an unknown subpath raises the service error" do
+    message = "Error: No './nope' exports subpath defined in https://ga.jspm.io/npm:photoswipe@5.4.4/"
+    response = Struct.new(:code, :body).new("401", { "error" => message }.to_json)
+
+    @packager.stub(:post_json, response) do
+      error = assert_raises(Importmap::Packager::ServiceError) { @packager.import("photoswipe/nope") }
+      assert_equal message, error.message
+    end
+  end
+
   test "failed request with mock" do
     Net::HTTP.stub(:post, proc { raise "Unexpected Error" }) do
       assert_raises(Importmap::Packager::HTTPError) do
