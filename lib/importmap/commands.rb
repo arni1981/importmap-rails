@@ -90,7 +90,9 @@ class Importmap::Commands < Thor
   desc "update", "Update outdated package pins"
   def update
     if (outdated_packages = npm.outdated_packages).any?
-      package_names = outdated_packages.flat_map { |package| packager.versioned_pins_for(package.name) }.uniq
+      package_names = outdated_packages.flat_map { |package| versioned_pins_for(package.name) }.uniq
+      return if package_names.empty?
+
       packages_with_options = packager.extract_existing_pin_options(package_names)
 
       for_each_import(package_names, env: "production", from: "jspm") do |package, url|
@@ -134,6 +136,12 @@ class Importmap::Commands < Thor
         gsub_file("config/importmap.rb", Importmap::Map.pin_line_regexp_for(package), pin, verbose: false)
       else
         append_to_file("config/importmap.rb", new_pin, verbose: false)
+      end
+    end
+
+    def versioned_pins_for(package)
+      packager.versioned_pins_for(package).tap do |pins|
+        puts %(Skipping "#{package}" since it's pinned under another name) if pins.empty?
       end
     end
 

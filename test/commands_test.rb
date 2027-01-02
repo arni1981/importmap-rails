@@ -197,6 +197,27 @@ class CommandsTest < ActiveSupport::TestCase
     assert_equal original, File.read("#{@tmpdir}/dummy/config/importmap.rb")
   end
 
+  test "update command skips packages pinned under another name" do
+    buffer_pin = 'pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0/nodelibs/browser/buffer.js"'
+    importmap_config("#{buffer_pin}\npin \"md5\" # @2.2.0")
+
+    out, _err = run_importmap_command("update")
+
+    assert_includes out, 'Skipping "@jspm/core"'
+    updated_content = File.read("#{@tmpdir}/dummy/config/importmap.rb")
+    assert_includes updated_content, buffer_pin
+    assert_includes updated_content, 'pin "md5" # @2.3.0'
+    assert_not_includes updated_content, 'pin "@jspm/core"'
+  end
+
+  test "update command does nothing when every outdated package is pinned under another name" do
+    importmap_config('pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0/nodelibs/browser/buffer.js"')
+
+    out, _err = run_importmap_command("update")
+
+    assert_equal %(Skipping "@jspm/core" since it's pinned under another name\n), out
+  end
+
   private
     def importmap_config(content)
       File.write("#{@tmpdir}/dummy/config/importmap.rb", "#{content}\n")

@@ -155,11 +155,11 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     assert_equal ["@scope/package/subpath"], packager.versioned_pins_for("@scope/package")
   end
 
-  test "versioned_pins_for returns the package when it is pinned under another name" do
+  test "versioned_pins_for is empty when the package is pinned under another name" do
     packager = Importmap::Packager.new(create_temp_importmap(
       'pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0/nodelibs/browser/buffer.js"'))
 
-    assert_equal ["@jspm/core"], packager.versioned_pins_for("@jspm/core")
+    assert_empty packager.versioned_pins_for("@jspm/core")
   end
 
   test "extract_existing_pin_options with preload false" do
