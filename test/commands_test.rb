@@ -89,6 +89,25 @@ class CommandsTest < ActiveSupport::TestCase
     assert File.read("#{vendor_path}/photoswipe--lightbox.js").start_with?("// photoswipe/lightbox@5.4.3 downloaded from")
   end
 
+  test "pristine command redownloads the other pins when one can't be resolved" do
+    importmap_config(<<~PINS.chomp)
+      pin "md5" # @2.2.0
+      pin "flatpickr/dist/l10n/is.js", to: "flatpickr--dist--l10n--is.js.js" # @4.6.13
+    PINS
+    vendor_path = "#{@tmpdir}/dummy/vendor/javascript"
+    FileUtils.mkdir_p(vendor_path)
+    File.write("#{vendor_path}/flatpickr--dist--l10n--is.js.js", "from another CDN")
+
+    status = nil
+    out, err = capture_subprocess_io { status = system("bin/importmap", "pristine") }
+
+    assert_equal false, status
+    assert_empty err
+    assert_includes out, %(Skipping "flatpickr@4.6.13/dist/l10n/is.js" since it can't be resolved on jspm)
+    assert File.read("#{vendor_path}/md5.js").start_with?("// md5@2.2.0 downloaded from")
+    assert_equal "from another CDN", File.read("#{vendor_path}/flatpickr--dist--l10n--is.js.js")
+  end
+
   test "update command preserves preload false option" do
     importmap_config('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0", preload: false')
 

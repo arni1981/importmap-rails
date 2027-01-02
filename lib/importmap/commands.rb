@@ -35,13 +35,20 @@ class Importmap::Commands < Thor
   option :env, type: :string, aliases: :e, default: "production"
   option :from, type: :string, aliases: :f, default: "jspm"
   def pristine
-    batches_of_packages_with_versions.each do |packages|
-      for_each_import(packages, env: options[:env], from: options[:from]) do |package, url|
-        puts %(Downloading "#{package}" to #{packager.vendor_path}/#{package}.js from #{url})
+    unresolvable = batches_of_packages_with_versions.flat_map do |packages|
+      unresolvable_packages(packages, env: options[:env], from: options[:from]).tap do |unresolvable|
+        resolvable = packages - unresolvable
+        next if resolvable.empty?
 
-        packager.download(package, url)
+        for_each_import(resolvable, env: options[:env], from: options[:from]) do |package, url|
+          puts %(Downloading "#{package}" to #{packager.vendor_path}/#{package}.js from #{url})
+
+          packager.download(package, url)
+        end
       end
     end
+
+    exit 1 if unresolvable.any?
   end
 
   desc "json", "Show the full importmap in json"
@@ -199,6 +206,25 @@ class Importmap::Commands < Thor
       else
         handle_package_not_found(packages, options[:from])
       end
+    end
+
+    # JSPM rejects the whole request when it can't resolve one of the packages, so they're tried one by one to find it.
+    def unresolvable_packages(packages, **options)
+      return [] unless service_error_for(packages, **options)
+
+      packages.select do |package|
+        if error = service_error_for([ package ], **options)
+          puts %(Skipping "#{package}" since it can't be resolved on #{options[:from]}: #{error.message})
+          true
+        end
+      end
+    end
+
+    def service_error_for(packages, **options)
+      packager.import(*packages, **options)
+      nil
+    rescue Importmap::Packager::ServiceError => error
+      error
     end
 
     def import_packages(packages, **options)
