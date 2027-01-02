@@ -62,6 +62,33 @@ class CommandsTest < ActiveSupport::TestCase
     assert_equal original, File.read("#{@tmpdir}/dummy/vendor/javascript/md5.js")
   end
 
+  test "pristine command redownloads subpath pins in their own version" do
+    importmap_config(<<~PINS.chomp)
+      pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0/nodelibs/browser/buffer.js"
+      pin "photoswipe/lightbox", to: "photoswipe--lightbox.js" # @5.4.3
+    PINS
+
+    out, _err = run_importmap_command("pristine")
+
+    assert_includes out, 'Skipping "@jspm/core"'
+    vendored = File.read("#{@tmpdir}/dummy/vendor/javascript/photoswipe--lightbox.js")
+    assert vendored.start_with?("// photoswipe/lightbox@5.4.3 downloaded from")
+    assert_not File.exist?("#{@tmpdir}/dummy/vendor/javascript/photoswipe.js")
+  end
+
+  test "pristine command redownloads pins of a package that are on different versions" do
+    importmap_config(<<~PINS.chomp)
+      pin "photoswipe" # @5.4.2
+      pin "photoswipe/lightbox", to: "photoswipe--lightbox.js" # @5.4.3
+    PINS
+
+    run_importmap_command("pristine")
+
+    vendor_path = "#{@tmpdir}/dummy/vendor/javascript"
+    assert File.read("#{vendor_path}/photoswipe.js").start_with?("// photoswipe@5.4.2 downloaded from")
+    assert File.read("#{vendor_path}/photoswipe--lightbox.js").start_with?("// photoswipe/lightbox@5.4.3 downloaded from")
+  end
+
   test "update command preserves preload false option" do
     importmap_config('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0", preload: false')
 

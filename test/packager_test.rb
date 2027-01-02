@@ -155,6 +155,17 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     assert_equal ["@scope/package/subpath"], packager.versioned_pins_for("@scope/package")
   end
 
+  test "versioned_pins_for only returns pins with the given version" do
+    packager = Importmap::Packager.new(create_temp_importmap(<<~PINS))
+      pin "chart.js" # @4.5.0
+      pin "chart.js/auto", to: "chart.js--auto.js" # @4.5.0-beta.1
+      pin "chart.js/helpers", to: "https://ga.jspm.io/npm:chart.js@4.5.0/helpers/helpers.js"
+    PINS
+
+    assert_equal ["chart.js", "chart.js/helpers"], packager.versioned_pins_for("chart.js", version: "4.5.0")
+    assert_equal ["chart.js/auto"], packager.versioned_pins_for("chart.js", version: "4.5.0-beta.1")
+  end
+
   test "versioned_pins_for is empty when the package is pinned under another name" do
     packager = Importmap::Packager.new(create_temp_importmap(
       'pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0/nodelibs/browser/buffer.js"'))

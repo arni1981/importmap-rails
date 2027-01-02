@@ -35,12 +35,12 @@ class Importmap::Commands < Thor
   option :env, type: :string, aliases: :e, default: "production"
   option :from, type: :string, aliases: :f, default: "jspm"
   def pristine
-    packages = prepare_packages_with_versions
+    batches_of_packages_with_versions.each do |packages|
+      for_each_import(packages, env: options[:env], from: options[:from]) do |package, url|
+        puts %(Downloading "#{package}" to #{packager.vendor_path}/#{package}.js from #{url})
 
-    for_each_import(packages, env: options[:env], from: options[:from]) do |package, url|
-      puts %(Downloading "#{package}" to #{packager.vendor_path}/#{package}.js from #{url})
-
-      packager.download(package, url)
+        packager.download(package, url)
+      end
     end
   end
 
@@ -139,8 +139,8 @@ class Importmap::Commands < Thor
       end
     end
 
-    def versioned_pins_for(package)
-      packager.versioned_pins_for(package).tap do |pins|
+    def versioned_pins_for(package, **options)
+      packager.versioned_pins_for(package, **options).tap do |pins|
         puts %(Skipping "#{package}" since it's pinned under another name) if pins.empty?
       end
     end
@@ -174,13 +174,22 @@ class Importmap::Commands < Thor
       end
     end
 
-    def prepare_packages_with_versions(packages = [])
-      if packages.empty?
-        npm.packages_with_versions.map do |p, v|
-          v.blank? ? p : [p, v].join("@")
+    # JSPM uses a single version of a package per request, so pins of other versions need their own.
+    # The batch with every package comes last, so its versions win for shared dependencies.
+    def batches_of_packages_with_versions
+      batches = npm.packages_with_versions.group_by(&:first).values.each_with_object([]) do |versions, batches|
+        versions.each_with_index do |(package, version), index|
+          (batches[index] ||= []).concat(pins_with_version(package, version))
         end
-      else
-        packages
+      end
+
+      batches.reject(&:empty?).reverse
+    end
+
+    # The version goes before the subpath, e.g. "chart.js@4.5.0/auto"
+    def pins_with_version(package, version)
+      versioned_pins_for(package, version: version).map do |pin|
+        "#{package}@#{version}#{pin.delete_prefix(package)}"
       end
     end
 
