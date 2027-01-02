@@ -93,12 +93,8 @@ class Importmap::Commands < Thor
       package_names = outdated_packages.flat_map { |package| versioned_pins_for(package.name) }.uniq
       return if package_names.empty?
 
-      packages_with_options = packager.extract_existing_pin_options(package_names)
-
       for_each_import(package_names, env: "production", from: "jspm") do |package, url|
-        options = packages_with_options[package] || {}
-
-        pin_package(package, url, options[:preload])
+        pin_package(package, url)
       end
     else
       puts "No outdated packages found"
@@ -119,7 +115,9 @@ class Importmap::Commands < Thor
       @npm ||= Importmap::Npm.new
     end
 
-    def pin_package(package, url, preload)
+    def pin_package(package, url, preload = nil)
+      preload = packager.extract_existing_pin_options(package).dig(package, :preload) if preload.nil?
+
       puts %(Pinning "#{package}" to #{packager.vendor_path}/#{package}.js via download from #{url})
 
       packager.download(package, url)

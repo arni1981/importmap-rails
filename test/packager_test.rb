@@ -173,6 +173,12 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     assert_empty packager.versioned_pins_for("@jspm/core")
   end
 
+  test "extract_existing_pin_options with single-quoted preload array" do
+    packager = Importmap::Packager.new(create_temp_importmap("pin 'package1', preload: ['foo', 'bar']"))
+
+    assert_equal({ "package1" => { preload: ["foo", "bar"] } }, packager.extract_existing_pin_options("package1"))
+  end
+
   test "extract_existing_pin_options with preload false" do
     temp_importmap = create_temp_importmap('pin "package1", preload: false')
     packager = Importmap::Packager.new(temp_importmap)

@@ -245,6 +245,34 @@ class CommandsTest < ActiveSupport::TestCase
     assert_equal %(Skipping "@jspm/core" since it's pinned under another name\n), out
   end
 
+  test "update command preserves preload option of dependencies" do
+    importmap_config(<<~PINS.chomp)
+      pin "md5" # @2.2.0
+      pin "crypt", preload: false
+    PINS
+
+    run_importmap_command("update")
+
+    assert_includes File.read("#{@tmpdir}/dummy/config/importmap.rb"), 'pin "crypt", preload: false # @0.0.2'
+  end
+
+  test "pin command preserves preload options unless given" do
+    importmap_config(<<~PINS.chomp)
+      pin "md5", preload: ['application', 'admin'] # @2.2.0
+      pin "crypt", preload: false # @0.0.2
+    PINS
+
+    run_importmap_command("pin", "md5@2.3.0")
+
+    updated_content = File.read("#{@tmpdir}/dummy/config/importmap.rb")
+    assert_includes updated_content, 'pin "md5", preload: ["application", "admin"] # @2.3.0'
+    assert_includes updated_content, 'pin "crypt", preload: false # @0.0.2'
+
+    run_importmap_command("pin", "md5@2.3.0", "--preload", "true")
+
+    assert_includes File.read("#{@tmpdir}/dummy/config/importmap.rb"), 'pin "md5", preload: true # @2.3.0'
+  end
+
   private
     def importmap_config(content)
       File.write("#{@tmpdir}/dummy/config/importmap.rb", "#{content}\n")

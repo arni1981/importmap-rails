@@ -118,7 +118,7 @@ class Importmap::Packager
       when "false"
         false
       when /^\[.*\]$/
-        JSON.parse(value)
+        value.scan(/["']([^"']*)["']/).flatten
       else
         value.gsub(/["']/, "")
       end
