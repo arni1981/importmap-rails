@@ -94,6 +94,24 @@ class Importmap::NpmTest < ActiveSupport::TestCase
     ], packages)
   end
 
+  test "ignores pins that aren't named after a package" do
+    Dir.mktmpdir do |dir|
+      create_vendored_file(dir, "dist--node.js.js")
+      importmap_path = File.join(dir, "importmap.rb")
+      File.write(importmap_path, <<~PINS)
+        pin "mediabunny" # @1.24.2
+        pin "#dist/node.js", to: "dist--node.js.js" # @2.1.0
+        pin "https://cdn.jsdelivr.net/npm/mediabunny@1.24.2/dist/node.js", to: "node.js" # @2.1.0
+      PINS
+
+      packages = []
+      stdout, _stderr = capture_io { packages = Importmap::Npm.new(importmap_path, vendor_path: dir).packages_with_versions }
+
+      assert_empty stdout
+      assert_equal [["mediabunny", "1.24.2"]], packages
+    end
+  end
+
   test "successful outdated packages with nested package path using mock" do
     npm = Importmap::Npm.new(file_fixture("nested_package_path_import_map.rb"))
     response = { "dist-tags" => { "latest" => '5.5.0' } }.to_json

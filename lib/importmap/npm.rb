@@ -58,6 +58,9 @@ class Importmap::Npm
       $stdout.puts "Ignoring #{package} (#{path}) since no version is specified in the importmap"
     end
 
+    # Package imports, e.g. "#internal/file.js", and URLs can be pinned too, but npm doesn't know them
+    with_versions.reject! { |package, _| package.start_with?("#", "https:", "http:") }
+
     with_versions.map! do |package, version|
       [extract_base_package_name(package), version]
     end.uniq!
